@@ -5,86 +5,45 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Walker Mídia</title>
+<title>WALKER MÍDIA</title>
 
 <style>
-* { box-sizing:border-box; }
-
-body {
- margin:0;
- padding:20px;
- background:#f1f3f5;
- font-family:Arial,sans-serif;
+*{box-sizing:border-box}
+body{
+ margin:0;padding:20px;background:#f1f3f5;
+ font-family:Arial,sans-serif;color:#222
 }
-
-.container {
- max-width:650px;
- margin:auto;
- background:white;
- padding:20px;
- border-radius:16px;
+.container{
+ max-width:650px;margin:auto;background:white;
+ padding:20px;border-radius:16px
 }
-
-h1 { text-align:center; }
-
-button {
- width:100%;
- padding:15px;
- margin:7px 0;
- border:0;
- border-radius:9px;
- background:#1769df;
- color:white;
- font-size:16px;
- font-weight:bold;
- cursor:pointer;
+h1{text-align:center}
+button{
+ width:100%;padding:15px;margin:7px 0;
+ border:0;border-radius:9px;background:#1769df;
+ color:white;font-size:16px;font-weight:bold
 }
-
-.verde { background:#16894e; }
-.cinza { background:#555; }
-
-#busca {
- width:100%;
- padding:14px;
- border:1px solid #ccc;
- border-radius:9px;
- margin:12px 0;
- font-size:16px;
+.verde{background:#16894e}
+.cinza{background:#555}
+input[type=search]{
+ width:100%;padding:14px;border:1px solid #ccc;
+ border-radius:9px;margin:12px 0;font-size:16px
 }
-
-.item {
- display:flex;
- align-items:center;
- gap:10px;
- padding:12px 0;
- border-bottom:1px solid #ddd;
+.item{
+ display:flex;align-items:center;gap:10px;
+ padding:12px 0;border-bottom:1px solid #ddd
 }
-
-.item img {
- width:48px;
- height:48px;
- object-fit:cover;
- border-radius:6px;
+.item img{
+ width:48px;height:48px;object-fit:cover;border-radius:6px
 }
-
-.item span {
- flex:1;
- overflow-wrap:anywhere;
- font-size:13px;
-}
-
-.item input { width:20px;height:20px; }
-
-.abrir {
- width:auto;
- padding:9px;
- font-size:13px;
-}
+.item span{flex:1;overflow-wrap:anywhere;font-size:13px}
+.item input{width:20px;height:20px}
+.abrir{width:auto;padding:9px;font-size:13px}
+#status{font-size:14px;text-align:center;overflow-wrap:anywhere}
 </style>
 </head>
 
 <body>
-
 <div class="container">
 
 <h1>WALKER MÍDIA</h1>
@@ -97,7 +56,7 @@ placeholder="🔎 Buscar comprovantes">
 </button>
 
 <input type="file" id="arquivos"
-accept="image/*,.pdf,application/pdf"
+accept="image/*,application/pdf"
 multiple hidden>
 
 <button onclick="carregar()">
@@ -112,8 +71,7 @@ multiple hidden>
 📲 COMPARTILHAR ARQUIVOS
 </button>
 
-<p id="status"></p>
-
+<p id="status">Pronto para usar.</p>
 <div id="lista"></div>
 
 </div>
@@ -124,17 +82,12 @@ import { initializeApp }
 from "https://www.gstatic.com/firebasejs/10.12.2/firebase-app.js";
 
 import {
- getStorage, ref, uploadBytes,
+ getStorage, ref, uploadBytesResumable,
  getDownloadURL, listAll
 } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-storage.js";
 
-import {
- getFirestore, collection, addDoc,
- getDocs, query, orderBy, serverTimestamp
-} from "https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore.js";
-
 const firebaseConfig = {
- apiKey: "AIzaSyDsZUHfZ7EBatnMwwR4FKgPWLjZybIm9KI",
+ apiKey: "AIzaSyDsZUHfZ7EBatnMww4RFKgPWLjZybIm9KI",
  authDomain: "walker-midia.firebaseapp.com",
  databaseURL: "https://walker-midia-default-rtdb.firebaseio.com",
  projectId: "walker-midia",
@@ -145,110 +98,139 @@ const firebaseConfig = {
 
 const app = initializeApp(firebaseConfig);
 const storage = getStorage(app);
-const db = getFirestore(app);
+const pasta = ref(storage,"comprovantes");
 
 let arquivosSalvos = [];
 
-const pasta = ref(storage,"comprovantes");
-
 const status = document.getElementById("status");
 
-document.getElementById("arquivos").addEventListener(
-"change", async function(e) {
+document.getElementById("arquivos")
+.addEventListener("change", async function(e){
 
  const arquivos = Array.from(e.target.files);
+ if(!arquivos.length)return;
 
- if (!arquivos.length) return;
+ let enviados = 0;
+ let erros = 0;
 
- status.textContent = "Enviando comprovantes...";
+ for(const arquivo of arquivos){
 
- for (const arquivo of arquivos) {
-
-   if (!arquivo.type.startsWith("image/") &&
-       arquivo.type !== "application/pdf") {
+   if(
+     !(arquivo.type.startsWith("image/") ||
+       arquivo.type === "application/pdf") ||
+     arquivo.size > 10 * 1024 * 1024
+   ){
+     erros++;
      continue;
    }
 
-   try {
+   try{
 
      const nome =
-       Date.now() + "_" +
-       Math.random().toString(36).slice(2) + "_" +
-       arquivo.name.replace(/[^a-zA-Z0-9._-]/g,"_");
+       Date.now()+"_"+Math.random().toString(36).slice(2)+
+       "_"+arquivo.name.replace(/[^a-zA-Z0-9._-]/g,"_");
 
      const destino = ref(storage,"comprovantes/"+nome);
 
-     const resultado = await uploadBytes(destino,arquivo);
+     status.textContent =
+       "Enviando "+(enviados+1)+" de "+arquivos.length+"...";
 
-     const url = await getDownloadURL(resultado.ref);
+     await new Promise((resolve,reject)=>{
 
-     await addDoc(collection(db,"comprovantes"),{
-       nome: nome,
-       arquivo: arquivo.name,
-       caminho: resultado.ref.fullPath,
-       url: url,
-       tipo: arquivo.type,
-       tamanho: arquivo.size,
-       data: serverTimestamp()
+       const tarefa = uploadBytesResumable(destino,arquivo);
+
+       tarefa.on("state_changed",
+         snapshot=>{
+           const progresso =
+             Math.round(snapshot.bytesTransferred /
+             snapshot.totalBytes * 100);
+
+           status.textContent =
+             "Enviando "+arquivo.name+" — "+progresso+"%";
+         },
+         reject,
+         resolve
+       );
      });
 
-   } catch (erro) {
+     enviados++;
+
+   }catch(erro){
      console.error(erro);
-     alert("Erro ao salvar um comprovante.");
+     erros++;
    }
  }
 
  e.target.value = "";
 
- status.textContent = "Envio finalizado!";
+ status.textContent =
+   enviados+" arquivo(s) enviado(s). "+
+   erros+" erro(s).";
+
  await carregar();
 
 });
 
-window.carregar = async function() {
+window.carregar = async function(){
 
  const lista = document.getElementById("lista");
+ lista.textContent = "Carregando pasta...";
 
- lista.innerHTML = "Carregando...";
+ try{
 
- try {
+   const resultado = await listAll(pasta);
 
-   const consulta = query(
-     collection(db,"comprovantes"),
-     orderBy("data","desc")
+   arquivosSalvos = await Promise.all(
+     resultado.items.map(async item=>{
+       return {
+         nome:item.name,
+         url:await getDownloadURL(item),
+         caminho:item.fullPath,
+         tipo:item.name.toLowerCase().endsWith(".pdf")
+           ? "application/pdf" : "image/*"
+       };
+     })
    );
 
-   const resultado = await getDocs(consulta);
-
-   arquivosSalvos = resultado.docs.map(doc => ({
-     id: doc.id,
-     ...doc.data()
-   }));
+   arquivosSalvos.sort((a,b)=>
+     b.nome.localeCompare(a.nome)
+   );
 
    mostrar();
 
- } catch (erro) {
+   status.textContent =
+     arquivosSalvos.length+" comprovante(s) na pasta.";
+
+ }catch(erro){
 
    console.error(erro);
-   lista.innerHTML = "Erro ao carregar comprovantes.";
+   lista.textContent =
+     "Não foi possível abrir a pasta: "+erro.code;
+
+   status.textContent = "Erro ao carregar Firebase.";
 
  }
 
 };
 
-function mostrar() {
+function mostrar(){
 
  const lista = document.getElementById("lista");
-
  const termo =
- document.getElementById("busca").value.toLowerCase();
+   document.getElementById("busca").value.toLowerCase();
 
  lista.innerHTML = "";
 
- arquivosSalvos
- .filter(a => (a.arquivo || a.nome || "")
- .toLowerCase().includes(termo))
- .forEach((arquivo) => {
+ const filtrados = arquivosSalvos.filter(a=>
+   a.nome.toLowerCase().includes(termo)
+ );
+
+ if(!filtrados.length){
+   lista.textContent = "Nenhum comprovante encontrado.";
+   return;
+ }
+
+ filtrados.forEach(arquivo=>{
 
    const item = document.createElement("div");
    item.className = "item";
@@ -256,23 +238,24 @@ function mostrar() {
    const check = document.createElement("input");
    check.type = "checkbox";
    check.className = "selecionado";
-   check.dataset.id = arquivo.id;
+   check.dataset.caminho = arquivo.caminho;
 
    const img = document.createElement("img");
 
-   if (arquivo.tipo === "application/pdf") {
-     img.src = "https://cdn-icons-png.flaticon.com/512/337/337946.png";
-   } else {
-     img.src = arquivo.url;
+   if(arquivo.tipo==="application/pdf"){
+     img.alt="PDF";
+     img.src="https://cdn-icons-png.flaticon.com/512/337/337946.png";
+   }else{
+     img.src=arquivo.url;
    }
 
    const nome = document.createElement("span");
-   nome.textContent = arquivo.arquivo || arquivo.nome;
+   nome.textContent=arquivo.nome;
 
-   const abrir = document.createElement("button");
-   abrir.className = "abrir";
-   abrir.textContent = "Abrir";
-   abrir.onclick = () => window.open(arquivo.url,"_blank");
+   const abrir=document.createElement("button");
+   abrir.className="abrir";
+   abrir.textContent="Abrir";
+   abrir.onclick=()=>window.open(arquivo.url,"_blank");
 
    item.append(check,img,nome,abrir);
    lista.appendChild(item);
@@ -281,73 +264,73 @@ function mostrar() {
 
 }
 
-window.selecionarTodos = function() {
+window.selecionarTodos=function(){
 
- const checks = [...document.querySelectorAll(".selecionado")];
+ const checks=[...document.querySelectorAll(".selecionado")];
 
- const marcar = !checks.every(c => c.checked);
+ const marcar=!checks.every(c=>c.checked);
 
- checks.forEach(c => c.checked = marcar);
+ checks.forEach(c=>c.checked=marcar);
 
 };
 
-window.compartilhar = async function() {
+window.compartilhar=async function(){
 
- const checks = [
+ const checks=[
    ...document.querySelectorAll(".selecionado:checked")
  ];
 
- if (!checks.length) {
+ if(!checks.length){
    alert("Selecione os comprovantes.");
    return;
  }
 
- const selecionados = checks.map(check =>
-   arquivosSalvos.find(a => a.id === check.dataset.id)
+ const selecionados=checks.map(c=>
+   arquivosSalvos.find(a=>a.caminho===c.dataset.caminho)
  ).filter(Boolean);
 
- try {
+ try{
 
-   const files = [];
+   const files=[];
 
-   for (const arquivo of selecionados) {
+   for(const arquivo of selecionados){
 
-     const resposta = await fetch(arquivo.url);
+     const resposta=await fetch(arquivo.url);
 
-     if (!resposta.ok) throw new Error("Falha ao baixar arquivo");
+     if(!resposta.ok)throw new Error("Falha ao baixar arquivo.");
 
-     const blob = await resposta.blob();
+     const blob=await resposta.blob();
 
      files.push(new File(
        [blob],
-       arquivo.arquivo || arquivo.nome,
-       {type: arquivo.tipo || blob.type}
+       arquivo.nome,
+       {type:blob.type || arquivo.tipo}
      ));
 
    }
 
-   if (navigator.canShare &&
-       navigator.canShare({files})) {
+   if(navigator.canShare &&
+      navigator.canShare({files})){
 
      await navigator.share({
-       files: files,
-       title: "Comprovantes Walker Mídia"
+       files,
+       title:"Comprovantes Walker Mídia"
      });
 
-   } else {
+   }else{
 
-     alert("Compartilhamento de vários arquivos não suportado. Abrindo os arquivos individualmente.");
+     alert("Este aparelho não permite compartilhar vários arquivos juntos.");
 
-     selecionados.forEach(a =>
+     selecionados.forEach(a=>
        window.open(a.url,"_blank")
      );
 
    }
 
- } catch(erro) {
+ }catch(erro){
 
    console.error(erro);
-   alert("Não foi possível compartilhar os arquivos.");
+   alert("Erro ao compartilhar: "+erro.message);
 
  }
 
@@ -361,4 +344,6 @@ carregar();
 </script>
 </body>
 </html>
+
+
 
