@@ -2,72 +2,84 @@
 <!DOCTYPE html>
 <html lang="pt-BR">
 <head>
-<meta charset="UTF-8">
-<meta name="viewport" content="width=device-width, initial-scale=1">
-<meta name="theme-color" content="#174ea6">
-<title>PIX Scanner</title>
-<link rel="stylesheet" href="style.css">
-<script src="https://cdn.jsdelivr.net/npm/tesseract.js@5/dist/tesseract.min.js"></script>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#174ea6">
+  <title>PIX Scanner</title>
+  <link rel="stylesheet" href="style.css">
+  <script src="https://cdn.jsdelivr.net/npm/tesseract.js@5/dist/tesseract.min.js"></script>
 </head>
 <body>
 
 <header>
   <h1>PIX Scanner</h1>
-  <p>Leitura e arquivo de comprovantes</p>
+  <p>Arquivo e pesquisa de comprovantes</p>
+  <span id="conexao">Conectando ao Firebase...</span>
 </header>
 
 <main>
-
-  <section class="totais">
-    <div>
-      <small>Recebidos</small>
+  <section class="resumos">
+    <article>
+      <small>PIX recebidos</small>
       <strong id="recebidos">R$ 0,00</strong>
-    </div>
-    <div>
-      <small>Enviados</small>
+    </article>
+    <article>
+      <small>PIX enviados</small>
       <strong id="enviados">R$ 0,00</strong>
-    </div>
+    </article>
   </section>
 
-  <section class="principal">
+  <section class="painel">
     <h2>Adicionar comprovantes</h2>
-
     <label for="galeria" class="botao-galeria">
       <span>＋</span>
       Buscar na galeria
-      <small>Selecione várias imagens</small>
+      <small>Escolha uma ou várias imagens</small>
     </label>
 
     <input id="galeria" type="file" accept="image/*" multiple>
 
-    <p id="status">Aguardando imagens.</p>
+    <p id="selecionados">Nenhuma imagem selecionada.</p>
 
     <button id="processar" disabled>
-      Ler e salvar comprovantes
+      Ler e guardar comprovantes
     </button>
+
+    <p id="status" aria-live="polite"></p>
   </section>
 
-  <section class="pasta">
-    <div class="pasta-titulo">
-      <span>📁</span>
+  <section class="painel">
+    <div class="titulo-pasta">
+      <span class="pasta-icone">📁</span>
       <div>
-        <h2>PIX Scanner</h2>
-        <small id="quantidade">0 documentos</small>
+        <h2>COMPROVANTES PIX</h2>
+        <small id="quantidade">0 documentos arquivados</small>
       </div>
     </div>
 
-    <input id="pesquisa" type="search"
-      placeholder="Pesquisar documentos">
+    <input
+      id="pesquisa"
+      type="search"
+      placeholder="Pesquisar nome, data, valor ou tipo..."
+    >
 
-    <div id="lista"></div>
+    <div class="filtros">
+      <button class="filtro ativo" data-tipo="todos">Todos</button>
+      <button class="filtro" data-tipo="recebido">Recebidos</button>
+      <button class="filtro" data-tipo="enviado">Enviados</button>
+      <button class="filtro" data-tipo="revisar">Conferir</button>
+    </div>
+
+    <div id="lista">
+      <p class="vazio">Aguardando documentos...</p>
+    </div>
   </section>
 
   <section class="total-geral">
-    <small>Total documental</small>
+    <small>Total dos comprovantes identificados</small>
     <strong id="total">R$ 0,00</strong>
-    <p>Somatório dos comprovantes arquivados.</p>
+    <p>Recebidos + enviados. Não representa saldo bancário.</p>
   </section>
-
 </main>
 
 <footer>PIX Scanner • Arquivo digital</footer>
@@ -75,4 +87,5 @@
 <script type="module" src="app.js"></script>
 </body>
 </html>
+
 
