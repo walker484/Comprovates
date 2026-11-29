@@ -1,1 +1,78 @@
 
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="theme-color" content="#174ea6">
+<title>PIX Scanner</title>
+<link rel="stylesheet" href="style.css">
+<script src="https://cdn.jsdelivr.net/npm/tesseract.js@5/dist/tesseract.min.js"></script>
+</head>
+<body>
+
+<header>
+  <h1>PIX Scanner</h1>
+  <p>Leitura e arquivo de comprovantes</p>
+</header>
+
+<main>
+
+  <section class="totais">
+    <div>
+      <small>Recebidos</small>
+      <strong id="recebidos">R$ 0,00</strong>
+    </div>
+    <div>
+      <small>Enviados</small>
+      <strong id="enviados">R$ 0,00</strong>
+    </div>
+  </section>
+
+  <section class="principal">
+    <h2>Adicionar comprovantes</h2>
+
+    <label for="galeria" class="botao-galeria">
+      <span>＋</span>
+      Buscar na galeria
+      <small>Selecione várias imagens</small>
+    </label>
+
+    <input id="galeria" type="file" accept="image/*" multiple>
+
+    <p id="status">Aguardando imagens.</p>
+
+    <button id="processar" disabled>
+      Ler e salvar comprovantes
+    </button>
+  </section>
+
+  <section class="pasta">
+    <div class="pasta-titulo">
+      <span>📁</span>
+      <div>
+        <h2>PIX Scanner</h2>
+        <small id="quantidade">0 documentos</small>
+      </div>
+    </div>
+
+    <input id="pesquisa" type="search"
+      placeholder="Pesquisar documentos">
+
+    <div id="lista"></div>
+  </section>
+
+  <section class="total-geral">
+    <small>Total documental</small>
+    <strong id="total">R$ 0,00</strong>
+    <p>Somatório dos comprovantes arquivados.</p>
+  </section>
+
+</main>
+
+<footer>PIX Scanner • Arquivo digital</footer>
+
+<script type="module" src="app.js"></script>
+</body>
+</html>
+
