@@ -1,0 +1,75 @@
+
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <meta name="theme-color" content="#174ea6">
+  <title>PIX Scanner</title>
+  <link rel="stylesheet" href="style.css">
+</head>
+<body>
+
+<header>
+  <h1>PIX Scanner</h1>
+  <p>Leitor inteligente de comprovantes</p>
+</header>
+
+<main>
+  <section class="resumo">
+    <div>
+      <small>PIX recebidos</small>
+      <strong id="recebidos">R$ 0,00</strong>
+    </div>
+    <div>
+      <small>PIX enviados</small>
+      <strong id="enviados">R$ 0,00</strong>
+    </div>
+  </section>
+
+  <section class="painel">
+    <h2>Adicionar comprovante</h2>
+    <label class="selecionar" for="arquivo">
+      <span>＋</span>
+      Buscar imagem na galeria
+    </label>
+    <input id="arquivo" type="file" accept="image/*">
+
+    <div id="preview"></div>
+    <p id="status">Selecione uma imagem para começar.</p>
+
+    <label for="tipo">Tipo de comprovante</label>
+    <select id="tipo">
+      <option value="recebido">PIX recebido</option>
+      <option value="enviado">PIX enviado</option>
+    </select>
+
+    <label for="valor">Valor identificado (R$)</label>
+    <input id="valor" type="number" min="0" step="0.01"
+      placeholder="Ex.: 180,00">
+
+    <label for="nome">Nome identificado</label>
+    <input id="nome" type="text" placeholder="Nome da pessoa">
+
+    <label for="data">Data da transação</label>
+    <input id="data" type="date">
+
+    <button id="ler">Ler comprovante</button>
+    <button id="salvar" disabled>Salvar comprovante</button>
+  </section>
+
+  <section class="historico">
+    <h2>Documentos arquivados</h2>
+    <input id="pesquisa" type="search"
+      placeholder="Pesquisar por nome ou valor">
+
+    <div id="contador">0 documentos</div>
+    <div id="lista"></div>
+  </section>
+</main>
+
+<footer>PIX Scanner • Arquivo digital</footer>
+
+<script type="module" src="app.js"></script>
+</body>
+</html>
