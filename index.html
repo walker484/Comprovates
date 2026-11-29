@@ -1,5 +1,4 @@
 
-
 <!DOCTYPE html>
 <html lang="pt-BR">
 <head>
@@ -39,7 +38,9 @@ input[type=search]{
 .item span{flex:1;overflow-wrap:anywhere;font-size:13px}
 .item input{width:20px;height:20px}
 .abrir{width:auto;padding:9px;font-size:13px}
-#status{font-size:14px;text-align:center;overflow-wrap:anywhere}
+#status{
+ font-size:14px;text-align:center;overflow-wrap:anywhere
+}
 </style>
 </head>
 
@@ -56,11 +57,14 @@ placeholder="🔎 Buscar comprovantes">
 </button>
 
 <input type="file" id="arquivos"
-accept="image/*,application/pdf"
-multiple hidden>
+accept="image/*,application/pdf" multiple hidden>
 
 <button onclick="carregar()">
 📁 ABRIR PASTA
+</button>
+
+<button class="cinza" onclick="consultarBanco()">
+🗄 CONSULTAR BANCO DE DADOS
 </button>
 
 <button class="cinza" onclick="selecionarTodos()">
@@ -71,7 +75,7 @@ multiple hidden>
 📲 COMPARTILHAR ARQUIVOS
 </button>
 
-<p id="status">Pronto para usar.</p>
+<p id="status">Conectando ao Firebase...</p>
 <div id="lista"></div>
 
 </div>
@@ -86,8 +90,13 @@ import {
  getDownloadURL, listAll
 } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-storage.js";
 
+import {
+ getFirestore, collection, addDoc,
+ getDocs, serverTimestamp
+} from "https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore.js";
+
 const firebaseConfig = {
- apiKey: "AIzaSyDsZUHfZ7EBatnMww4RFKgPWLjZybIm9KI",
+ apiKey: "AIzaSyDsZUHfZ7EBatnMwwR4FKgPWLjZybIm9KI",
  authDomain: "walker-midia.firebaseapp.com",
  databaseURL: "https://walker-midia-default-rtdb.firebaseio.com",
  projectId: "walker-midia",
@@ -98,16 +107,53 @@ const firebaseConfig = {
 
 const app = initializeApp(firebaseConfig);
 const storage = getStorage(app);
+const db = getFirestore(app);
+
 const pasta = ref(storage,"comprovantes");
+const banco = collection(db,"comprovantes_pix");
 
 let arquivosSalvos = [];
 
 const status = document.getElementById("status");
 
+// CONSULTAR FIRESTORE
+
+window.consultarBanco = async function(){
+
+ status.textContent = "Consultando banco...";
+
+ try{
+
+   const resultado = await getDocs(banco);
+
+   status.textContent =
+     "Firestore conectado! "+
+     resultado.size+" registro(s) encontrado(s).";
+
+   console.log("REGISTROS DO FIRESTORE:");
+
+   resultado.forEach(doc=>{
+     console.log(doc.id,doc.data());
+   });
+
+ }catch(erro){
+
+   console.error(erro);
+
+   status.textContent =
+     "Erro Firestore: "+erro.code;
+
+ }
+
+};
+
+// ENVIAR COMPROVANTES
+
 document.getElementById("arquivos")
 .addEventListener("change", async function(e){
 
  const arquivos = Array.from(e.target.files);
+
  if(!arquivos.length)return;
 
  let enviados = 0;
@@ -127,53 +173,92 @@ document.getElementById("arquivos")
    try{
 
      const nome =
-       Date.now()+"_"+Math.random().toString(36).slice(2)+
-       "_"+arquivo.name.replace(/[^a-zA-Z0-9._-]/g,"_");
+       Date.now()+"_"+
+       Math.random().toString(36).slice(2)+
+       "_"+
+       arquivo.name.replace(/[^a-zA-Z0-9._-]/g,"_");
 
-     const destino = ref(storage,"comprovantes/"+nome);
+     const destino =
+       ref(storage,"comprovantes/"+nome);
 
      status.textContent =
-       "Enviando "+(enviados+1)+" de "+arquivos.length+"...";
+       "Enviando "+arquivo.name+"...";
 
      await new Promise((resolve,reject)=>{
 
-       const tarefa = uploadBytesResumable(destino,arquivo);
+       const tarefa =
+         uploadBytesResumable(destino,arquivo);
 
        tarefa.on("state_changed",
+
          snapshot=>{
+
            const progresso =
-             Math.round(snapshot.bytesTransferred /
-             snapshot.totalBytes * 100);
+             Math.round(
+               snapshot.bytesTransferred /
+               snapshot.totalBytes * 100
+             );
 
            status.textContent =
-             "Enviando "+arquivo.name+" — "+progresso+"%";
+             "Enviando "+arquivo.name+
+             " — "+progresso+"%";
+
          },
+
          reject,
+
          resolve
+
        );
+
+     });
+
+     const url = await getDownloadURL(destino);
+
+     // REGISTRAR NO FIRESTORE
+
+     await addDoc(banco,{
+
+       valor: "0",
+       data: new Date().toISOString(),
+       nome_pagador: "",
+       identificador: nome,
+       imagem_url: url,
+       nome_arquivo: nome,
+       caminho_storage: destino.fullPath,
+       tipo: arquivo.type,
+       tamanho: arquivo.size,
+       criado_em: serverTimestamp()
+
      });
 
      enviados++;
 
    }catch(erro){
+
      console.error(erro);
      erros++;
+
    }
+
  }
 
  e.target.value = "";
 
  status.textContent =
-   enviados+" arquivo(s) enviado(s). "+
+   enviados+" enviado(s) e registrado(s). "+
    erros+" erro(s).";
 
  await carregar();
 
 });
 
+// ABRIR PASTA
+
 window.carregar = async function(){
 
  const lista = document.getElementById("lista");
+
  lista.textContent = "Carregando pasta...";
 
  try{
@@ -181,15 +266,17 @@ window.carregar = async function(){
    const resultado = await listAll(pasta);
 
    arquivosSalvos = await Promise.all(
-     resultado.items.map(async item=>{
-       return {
-         nome:item.name,
-         url:await getDownloadURL(item),
-         caminho:item.fullPath,
-         tipo:item.name.toLowerCase().endsWith(".pdf")
-           ? "application/pdf" : "image/*"
-       };
-     })
+
+     resultado.items.map(async item=>({
+
+       nome:item.name,
+       url:await getDownloadURL(item),
+       caminho:item.fullPath,
+       tipo:item.name.toLowerCase().endsWith(".pdf")
+         ? "application/pdf" : "image/*"
+
+     }))
+
    );
 
    arquivosSalvos.sort((a,b)=>
@@ -199,23 +286,29 @@ window.carregar = async function(){
    mostrar();
 
    status.textContent =
-     arquivosSalvos.length+" comprovante(s) na pasta.";
+     arquivosSalvos.length+
+     " arquivo(s) na pasta.";
 
  }catch(erro){
 
    console.error(erro);
-   lista.textContent =
-     "Não foi possível abrir a pasta: "+erro.code;
 
-   status.textContent = "Erro ao carregar Firebase.";
+   lista.textContent =
+     "Erro ao abrir pasta: "+erro.code;
+
+   status.textContent =
+     "Erro ao consultar Storage.";
 
  }
 
 };
 
+// MOSTRAR ARQUIVOS
+
 function mostrar(){
 
  const lista = document.getElementById("lista");
+
  const termo =
    document.getElementById("busca").value.toLowerCase();
 
@@ -226,8 +319,12 @@ function mostrar(){
  );
 
  if(!filtrados.length){
-   lista.textContent = "Nenhum comprovante encontrado.";
+
+   lista.textContent =
+     "Nenhum comprovante encontrado.";
+
    return;
+
  }
 
  filtrados.forEach(arquivo=>{
@@ -243,10 +340,14 @@ function mostrar(){
    const img = document.createElement("img");
 
    if(arquivo.tipo==="application/pdf"){
+
      img.alt="PDF";
      img.src="https://cdn-icons-png.flaticon.com/512/337/337946.png";
+
    }else{
+
      img.src=arquivo.url;
+
    }
 
    const nome = document.createElement("span");
@@ -264,15 +365,21 @@ function mostrar(){
 
 }
 
+// SELECIONAR TODOS
+
 window.selecionarTodos=function(){
 
- const checks=[...document.querySelectorAll(".selecionado")];
+ const checks=[
+   ...document.querySelectorAll(".selecionado")
+ ];
 
  const marcar=!checks.every(c=>c.checked);
 
  checks.forEach(c=>c.checked=marcar);
 
 };
+
+// COMPARTILHAR
 
 window.compartilhar=async function(){
 
@@ -281,12 +388,16 @@ window.compartilhar=async function(){
  ];
 
  if(!checks.length){
+
    alert("Selecione os comprovantes.");
    return;
+
  }
 
  const selecionados=checks.map(c=>
-   arquivosSalvos.find(a=>a.caminho===c.dataset.caminho)
+   arquivosSalvos.find(a=>
+     a.caminho===c.dataset.caminho
+   )
  ).filter(Boolean);
 
  try{
@@ -297,7 +408,8 @@ window.compartilhar=async function(){
 
      const resposta=await fetch(arquivo.url);
 
-     if(!resposta.ok)throw new Error("Falha ao baixar arquivo.");
+     if(!resposta.ok)
+       throw new Error("Falha ao baixar arquivo.");
 
      const blob=await resposta.blob();
 
@@ -330,20 +442,24 @@ window.compartilhar=async function(){
  }catch(erro){
 
    console.error(erro);
+
    alert("Erro ao compartilhar: "+erro.message);
 
  }
 
 };
 
+// BUSCA
+
 document.getElementById("busca")
 .addEventListener("input",mostrar);
+
+// INICIAR
 
 carregar();
 
 </script>
 </body>
 </html>
-
 
 
