@@ -51,46 +51,74 @@ const lista = document.getElementById("lista");
 let usuario = null;
 let arquivos = [];
 let documentos = [];
+let filtroAtual = "todos";
 
-function moeda(valor) {
-  return Number(valor || 0).toLocaleString("pt-BR", {
+const moeda = valor =>
+  Number(valor || 0).toLocaleString("pt-BR", {
     style: "currency",
     currency: "BRL"
   });
+
+// CAMINHO DA PASTA NO FIREBASE
+function pastaFirestore() {
+  return collection(
+    db,
+    "usuarios",
+    usuario.uid,
+    "comprovantes"
+  );
 }
 
 // CONEXÃO
 async function iniciar() {
   try {
-    const resultado = await signInAnonymously(auth);
+    let resultado;
+
+    if (auth.currentUser) {
+      resultado = { user: auth.currentUser };
+    } else {
+      resultado = await signInAnonymously(auth);
+    }
+
     usuario = resultado.user;
 
-    statusEl.textContent = "Firebase conectado.";
+    document.getElementById("conexao").textContent =
+      "● Firebase conectado";
+
     carregarPasta();
 
   } catch (erro) {
     console.error(erro);
+
+    document.getElementById("conexao").textContent =
+      "Firebase não conectado";
+
     statusEl.textContent =
-      "Erro Firebase. Confira a autenticação.";
+      "Confira Authentication, Firestore e Storage no Firebase.";
   }
 }
 
 iniciar();
 
-// GALERIA
+// ABRIR GALERIA
 galeria.addEventListener("change", evento => {
   arquivos = Array.from(evento.target.files || []);
 
-  statusEl.textContent =
-    arquivos.length + " imagens selecionadas.";
+  document.getElementById("selecionados").textContent =
+    arquivos.length
+      ? arquivos.length + " imagem(ns) selecionada(s)."
+      : "Nenhuma imagem selecionada.";
 
   processar.disabled = arquivos.length === 0;
 });
 
-// IDENTIFICAR DUPLICADOS
+// HASH PARA EVITAR DUPLICIDADE
 async function calcularHash(file) {
   const buffer = await file.arrayBuffer();
-  const resultado = await crypto.subtle.digest("SHA-256", buffer);
+  const resultado = await crypto.subtle.digest(
+    "SHA-256",
+    buffer
+  );
 
   return Array.from(new Uint8Array(resultado))
     .map(byte => byte.toString(16).padStart(2, "0"))
@@ -103,33 +131,73 @@ function extrairValor(texto) {
     ...texto.matchAll(/R\$\s*([\d.]+,\d{2})/gi)
   ];
 
+  // Se houver mais de um valor, não escolhe sozinho.
   if (encontrados.length !== 1) return null;
 
   return Number(
-    encontrados[0][1].replace(/\./g, "").replace(",", ".")
+    encontrados[0][1]
+      .replace(/\./g, "")
+      .replace(",", ".")
   );
 }
 
-// IDENTIFICAR RECEBIDO OU ENVIADO
+// IDENTIFICAR TIPO
 function extrairTipo(texto) {
   const t = texto.toLowerCase();
 
-  if (
-    t.includes("pix recebido") ||
-    t.includes("você recebeu") ||
-    t.includes("recebimento pix")
-  ) return "recebido";
+  const recebido =
+    /pix recebido|você recebeu|voce recebeu|recebimento pix|valor recebido/.test(t);
 
-  if (
-    t.includes("pix enviado") ||
-    t.includes("você enviou") ||
-    t.includes("pagamento pix")
-  ) return "enviado";
+  const enviado =
+    /pix enviado|você enviou|voce enviou|pagamento pix|valor enviado/.test(t);
+
+  if (recebido && !enviado) return "recebido";
+  if (enviado && !recebido) return "enviado";
 
   return "revisar";
 }
 
-// PROCESSAR LOTE
+// EXTRAIR DATA
+function extrairData(texto) {
+  const resultado = texto.match(
+    /\b([0-3]?\d)[\/.-]([01]?\d)[\/.-](20\d{2})\b/
+  );
+
+  if (!resultado) return "";
+
+  return [
+    resultado[1].padStart(2, "0"),
+    resultado[2].padStart(2, "0"),
+    resultado[3]
+  ].join("/");
+}
+
+// EXTRAIR NOME
+function extrairNome(texto) {
+  const linhas = texto
+    .split(/\r?\n/)
+    .map(l => l.trim())
+    .filter(Boolean);
+
+  const padroes = [
+    /^(?:nome|titular|pagador|recebedor)\s*[:\-]\s*(.+)$/i,
+    /^(?:de|para)\s*[:\-]\s*(.+)$/i
+  ];
+
+  for (const linha of linhas) {
+    for (const padrao of padroes) {
+      const resultado = linha.match(padrao);
+
+      if (resultado && resultado[1].length > 2) {
+        return resultado[1].trim();
+      }
+    }
+  }
+
+  return "Não identificado";
+}
+
+// PROCESSAR COMPROVANTES
 processar.addEventListener("click", processarLote);
 
 async function processarLote() {
@@ -141,55 +209,68 @@ async function processarLote() {
   let repetidos = 0;
   let erros = 0;
 
-  for (let i = 0; i < arquivos.length; i++) {
-    const file = arquivos[i];
+  const lote = [...arquivos];
+
+  for (let i = 0; i < lote.length; i++) {
+    const file = lote[i];
 
     statusEl.textContent =
-      `Lendo documento ${i + 1} de ${arquivos.length}...`;
+      `Processando ${i + 1} de ${lote.length}: ${file.name}`;
 
     try {
       const hash = await calcularHash(file);
 
-      const documentoRef = doc(
-        db,
-        "usuarios",
-        usuario.uid,
-        "comprovantes",
+      const registroRef = doc(
+        pastaFirestore(),
         hash
       );
 
-      const existente = await getDoc(documentoRef);
+      const existente = await getDoc(registroRef);
 
       if (existente.exists()) {
         repetidos++;
         continue;
       }
 
-      const resultado = await Tesseract.recognize(
+      if (!window.Tesseract) {
+        throw new Error("Leitor OCR não carregou.");
+      }
+
+      const resultado = await window.Tesseract.recognize(
         file,
         "por"
       );
 
-      const texto = resultado.data.text;
+      const texto = resultado.data.text || "";
+
       const valor = extrairValor(texto);
       const tipo = extrairTipo(texto);
+      const data = extrairData(texto);
+      const nome = extrairNome(texto);
 
+      // PASTA EXCLUSIVA DE IMAGENS
       const caminho =
-        `PIX-Scanner/${usuario.uid}/${hash}`;
+        `PIX-Scanner/COMPROVANTES/${usuario.uid}/${hash}`;
 
       const imagemRef = ref(storage, caminho);
 
-      await uploadBytes(imagemRef, file);
+      await uploadBytes(imagemRef, file, {
+        contentType: file.type || "image/jpeg"
+      });
 
       const imagemURL = await getDownloadURL(imagemRef);
 
-      await setDoc(documentoRef, {
+      // ARQUIVAR DADOS DO DOCUMENTO
+      await setDoc(registroRef, {
         hash,
         nomeArquivo: file.name,
+        nomePessoa: nome,
+        dataComprovante: data,
         valor,
         tipo,
         textoReconhecido: texto,
         imagemURL,
+        caminhoImagem: caminho,
         statusLeitura:
           valor === null || tipo === "revisar"
             ? "conferir"
@@ -200,7 +281,7 @@ async function processarLote() {
       novos++;
 
     } catch (erro) {
-      console.error(erro);
+      console.error("Erro no comprovante:", erro);
       erros++;
     }
   }
@@ -208,87 +289,46 @@ async function processarLote() {
   arquivos = [];
   galeria.value = "";
 
-  statusEl.textContent =
-    `Concluído: ${novos} novos, ${repetidos} repetidos, ${erros} erros.`;
+  document.getElementById("selecionados").textContent =
+    "Nenhuma imagem selecionada.";
 
   processar.disabled = true;
+
+  statusEl.textContent =
+    `Finalizado: ${novos} novos, ${repetidos} duplicados, ${erros} erros.`;
 }
 
-// CARREGAR PASTA
+// CARREGAR DOCUMENTOS DA PASTA
 function carregarPasta() {
-  const pasta = collection(
-    db,
-    "usuarios",
-    usuario.uid,
-    "comprovantes"
+  onSnapshot(
+    pastaFirestore(),
+    snapshot => {
+      documentos = snapshot.docs.map(item => ({
+        id: item.id,
+        ...item.data()
+      }));
+
+      mostrarDocumentos();
+    },
+    erro => {
+      console.error(erro);
+      statusEl.textContent =
+        "Não foi possível carregar a pasta.";
+    }
   );
-
-  onSnapshot(pasta, snapshot => {
-    documentos = snapshot.docs.map(item => ({
-      id: item.id,
-      ...item.data()
-    }));
-
-    mostrarDocumentos();
-  }, erro => {
-    console.error(erro);
-    statusEl.textContent = "Erro ao abrir pasta.";
-  });
 }
 
-// EXIBIR E SOMAR DOCUMENTOS
+// MOSTRAR DOCUMENTOS E CALCULAR TOTAIS
 function mostrarDocumentos() {
   lista.innerHTML = "";
 
   let recebidos = 0;
   let enviados = 0;
 
-  const pesquisa = document.getElementById("pesquisa")
-    .value.toLowerCase();
-
   documentos.forEach(d => {
     if (Number.isFinite(d.valor)) {
       if (d.tipo === "recebido") recebidos += d.valor;
       if (d.tipo === "enviado") enviados += d.valor;
-    }
-
-    const item = document.createElement("div");
-    item.className = "documento";
-
-    const img = document.createElement("img");
-    img.src = d.imagemURL;
-    img.alt = "Comprovante";
-
-    const info = document.createElement("div");
-    info.className = "documento-info";
-
-    const nome = document.createElement("strong");
-    nome.textContent = d.nomeArquivo || "Comprovante";
-
-    const detalhe = document.createElement("small");
-    detalhe.textContent =
-      d.statusLeitura === "conferir"
-        ? "Precisa conferir"
-        : d.tipo === "recebido"
-          ? "PIX recebido"
-          : "PIX enviado";
-
-    info.append(nome, detalhe);
-
-    const valor = document.createElement("span");
-    valor.className = "valor " +
-      (d.tipo === "recebido" ? "recebido" : "enviado");
-
-    valor.textContent =
-      d.valor === null ? "Conferir" : moeda(d.valor);
-
-    item.append(img, info, valor);
-
-    if (
-      (nome.textContent + " " + detalhe.textContent + " " +
-       (d.valor ?? "")).toLowerCase().includes(pesquisa)
-    ) {
-      lista.appendChild(item);
     }
   });
 
@@ -302,10 +342,111 @@ function mostrarDocumentos() {
     moeda(recebidos + enviados);
 
   document.getElementById("quantidade").textContent =
-    documentos.length + " documentos";
+    documentos.length + " documentos arquivados";
+
+  const pesquisa = document.getElementById("pesquisa")
+    .value.trim().toLowerCase();
+
+  const filtrados = documentos.filter(d => {
+    const texto = [
+      d.nomeArquivo,
+      d.nomePessoa,
+      d.dataComprovante,
+      d.valor,
+      d.tipo,
+      d.textoReconhecido
+    ].join(" ").toLowerCase();
+
+    const correspondePesquisa = texto.includes(pesquisa);
+
+    const correspondeTipo =
+      filtroAtual === "todos" ||
+      d.tipo === filtroAtual ||
+      (filtroAtual === "revisar" && d.statusLeitura === "conferir");
+
+    return correspondePesquisa && correspondeTipo;
+  });
+
+  filtrados.sort((a, b) => {
+    const dataA = a.criadoEm?.seconds || 0;
+    const dataB = b.criadoEm?.seconds || 0;
+    return dataB - dataA;
+  });
+
+  if (filtrados.length === 0) {
+    lista.innerHTML =
+      '<p class="vazio">Nenhum comprovante encontrado.</p>';
+    return;
+  }
+
+  filtrados.forEach(d => {
+    const item = document.createElement("div");
+    item.className = "documento";
+
+    const imagem = document.createElement("img");
+    imagem.src = d.imagemURL;
+    imagem.alt = "Imagem do comprovante";
+
+    const info = document.createElement("div");
+    info.className = "documento-info";
+
+    const nome = document.createElement("strong");
+    nome.textContent = d.nomePessoa || "Não identificado";
+
+    const detalhe = document.createElement("small");
+    detalhe.textContent =
+      `${d.nomeArquivo || "Comprovante"} • ` +
+      `${d.dataComprovante || "Data não identificada"}`;
+
+    const situacao = document.createElement("small");
+    situacao.textContent =
+      d.statusLeitura === "conferir"
+        ? "Precisa conferir os dados"
+        : d.tipo === "recebido"
+          ? "PIX recebido"
+          : d.tipo === "enviado"
+            ? "PIX enviado"
+            : "Tipo não identificado";
+
+    const abrir = document.createElement("a");
+    abrir.href = d.imagemURL;
+    abrir.target = "_blank";
+    abrir.rel = "noopener noreferrer";
+    abrir.textContent = "Abrir comprovante original";
+
+    info.append(nome, detalhe, situacao, abrir);
+
+    const valor = document.createElement("span");
+    valor.className = "valor " +
+      (d.tipo === "recebido"
+        ? "recebido"
+        : d.tipo === "enviado"
+          ? "enviado"
+          : "revisar");
+
+    valor.textContent =
+      Number.isFinite(d.valor)
+        ? moeda(d.valor)
+        : "Conferir";
+
+    item.append(imagem, info, valor);
+    lista.appendChild(item);
+  });
 }
 
-// PESQUISAR
+// PESQUISA
 document.getElementById("pesquisa")
   .addEventListener("input", mostrarDocumentos);
 
+// FILTROS
+document.querySelectorAll(".filtro").forEach(botao => {
+  botao.addEventListener("click", () => {
+    document.querySelectorAll(".filtro")
+      .forEach(b => b.classList.remove("ativo"));
+
+    botao.classList.add("ativo");
+    filtroAtual = botao.dataset.tipo;
+
+    mostrarDocumentos();
+  });
+});
