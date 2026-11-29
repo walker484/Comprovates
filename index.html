@@ -1,91 +1,364 @@
 
+
 <!DOCTYPE html>
 <html lang="pt-BR">
 <head>
-  <meta charset="UTF-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1">
-  <meta name="theme-color" content="#174ea6">
-  <title>PIX Scanner</title>
-  <link rel="stylesheet" href="style.css">
-  <script src="https://cdn.jsdelivr.net/npm/tesseract.js@5/dist/tesseract.min.js"></script>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Walker Mídia</title>
+
+<style>
+* { box-sizing:border-box; }
+
+body {
+ margin:0;
+ padding:20px;
+ background:#f1f3f5;
+ font-family:Arial,sans-serif;
+}
+
+.container {
+ max-width:650px;
+ margin:auto;
+ background:white;
+ padding:20px;
+ border-radius:16px;
+}
+
+h1 { text-align:center; }
+
+button {
+ width:100%;
+ padding:15px;
+ margin:7px 0;
+ border:0;
+ border-radius:9px;
+ background:#1769df;
+ color:white;
+ font-size:16px;
+ font-weight:bold;
+ cursor:pointer;
+}
+
+.verde { background:#16894e; }
+.cinza { background:#555; }
+
+#busca {
+ width:100%;
+ padding:14px;
+ border:1px solid #ccc;
+ border-radius:9px;
+ margin:12px 0;
+ font-size:16px;
+}
+
+.item {
+ display:flex;
+ align-items:center;
+ gap:10px;
+ padding:12px 0;
+ border-bottom:1px solid #ddd;
+}
+
+.item img {
+ width:48px;
+ height:48px;
+ object-fit:cover;
+ border-radius:6px;
+}
+
+.item span {
+ flex:1;
+ overflow-wrap:anywhere;
+ font-size:13px;
+}
+
+.item input { width:20px;height:20px; }
+
+.abrir {
+ width:auto;
+ padding:9px;
+ font-size:13px;
+}
+</style>
 </head>
+
 <body>
 
-<header>
-  <h1>PIX Scanner</h1>
-  <p>Arquivo e pesquisa de comprovantes</p>
-  <span id="conexao">Conectando ao Firebase...</span>
-</header>
+<div class="container">
 
-<main>
-  <section class="resumos">
-    <article>
-      <small>PIX recebidos</small>
-      <strong id="recebidos">R$ 0,00</strong>
-    </article>
-    <article>
-      <small>PIX enviados</small>
-      <strong id="enviados">R$ 0,00</strong>
-    </article>
-  </section>
+<h1>WALKER MÍDIA</h1>
 
-  <section class="painel">
-    <h2>Adicionar comprovantes</h2>
-    <label for="galeria" class="botao-galeria">
-      <span>＋</span>
-      Buscar na galeria
-      <small>Escolha uma ou várias imagens</small>
-    </label>
+<input id="busca" type="search"
+placeholder="🔎 Buscar comprovantes">
 
-    <input id="galeria" type="file" accept="image/*" multiple>
+<button onclick="document.getElementById('arquivos').click()">
+📤 ENVIAR COMPROVANTES
+</button>
 
-    <p id="selecionados">Nenhuma imagem selecionada.</p>
+<input type="file" id="arquivos"
+accept="image/*,.pdf,application/pdf"
+multiple hidden>
 
-    <button id="processar" disabled>
-      Ler e guardar comprovantes
-    </button>
+<button onclick="carregar()">
+📁 ABRIR PASTA
+</button>
 
-    <p id="status" aria-live="polite"></p>
-  </section>
+<button class="cinza" onclick="selecionarTodos()">
+☑ SELECIONAR TODOS
+</button>
 
-  <section class="painel">
-    <div class="titulo-pasta">
-      <span class="pasta-icone">📁</span>
-      <div>
-        <h2>COMPROVANTES PIX</h2>
-        <small id="quantidade">0 documentos arquivados</small>
-      </div>
-    </div>
+<button class="verde" onclick="compartilhar()">
+📲 COMPARTILHAR ARQUIVOS
+</button>
 
-    <input
-      id="pesquisa"
-      type="search"
-      placeholder="Pesquisar nome, data, valor ou tipo..."
-    >
+<p id="status"></p>
 
-    <div class="filtros">
-      <button class="filtro ativo" data-tipo="todos">Todos</button>
-      <button class="filtro" data-tipo="recebido">Recebidos</button>
-      <button class="filtro" data-tipo="enviado">Enviados</button>
-      <button class="filtro" data-tipo="revisar">Conferir</button>
-    </div>
+<div id="lista"></div>
 
-    <div id="lista">
-      <p class="vazio">Aguardando documentos...</p>
-    </div>
-  </section>
+</div>
 
-  <section class="total-geral">
-    <small>Total dos comprovantes identificados</small>
-    <strong id="total">R$ 0,00</strong>
-    <p>Recebidos + enviados. Não representa saldo bancário.</p>
-  </section>
-</main>
+<script type="module">
 
-<footer>PIX Scanner • Arquivo digital</footer>
+import { initializeApp }
+from "https://www.gstatic.com/firebasejs/10.12.2/firebase-app.js";
 
-<script type="module" src="app.js"></script>
+import {
+ getStorage, ref, uploadBytes,
+ getDownloadURL, listAll
+} from "https://www.gstatic.com/firebasejs/10.12.2/firebase-storage.js";
+
+import {
+ getFirestore, collection, addDoc,
+ getDocs, query, orderBy, serverTimestamp
+} from "https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore.js";
+
+const firebaseConfig = {
+ apiKey: "AIzaSyDsZUHfZ7EBatnMwwR4FKgPWLjZybIm9KI",
+ authDomain: "walker-midia.firebaseapp.com",
+ databaseURL: "https://walker-midia-default-rtdb.firebaseio.com",
+ projectId: "walker-midia",
+ storageBucket: "walker-midia.firebasestorage.app",
+ messagingSenderId: "223143706690",
+ appId: "1:223143706690:web:3c9e81a0d21173a59caddb"
+};
+
+const app = initializeApp(firebaseConfig);
+const storage = getStorage(app);
+const db = getFirestore(app);
+
+let arquivosSalvos = [];
+
+const pasta = ref(storage,"comprovantes");
+
+const status = document.getElementById("status");
+
+document.getElementById("arquivos").addEventListener(
+"change", async function(e) {
+
+ const arquivos = Array.from(e.target.files);
+
+ if (!arquivos.length) return;
+
+ status.textContent = "Enviando comprovantes...";
+
+ for (const arquivo of arquivos) {
+
+   if (!arquivo.type.startsWith("image/") &&
+       arquivo.type !== "application/pdf") {
+     continue;
+   }
+
+   try {
+
+     const nome =
+       Date.now() + "_" +
+       Math.random().toString(36).slice(2) + "_" +
+       arquivo.name.replace(/[^a-zA-Z0-9._-]/g,"_");
+
+     const destino = ref(storage,"comprovantes/"+nome);
+
+     const resultado = await uploadBytes(destino,arquivo);
+
+     const url = await getDownloadURL(resultado.ref);
+
+     await addDoc(collection(db,"comprovantes"),{
+       nome: nome,
+       arquivo: arquivo.name,
+       caminho: resultado.ref.fullPath,
+       url: url,
+       tipo: arquivo.type,
+       tamanho: arquivo.size,
+       data: serverTimestamp()
+     });
+
+   } catch (erro) {
+     console.error(erro);
+     alert("Erro ao salvar um comprovante.");
+   }
+ }
+
+ e.target.value = "";
+
+ status.textContent = "Envio finalizado!";
+ await carregar();
+
+});
+
+window.carregar = async function() {
+
+ const lista = document.getElementById("lista");
+
+ lista.innerHTML = "Carregando...";
+
+ try {
+
+   const consulta = query(
+     collection(db,"comprovantes"),
+     orderBy("data","desc")
+   );
+
+   const resultado = await getDocs(consulta);
+
+   arquivosSalvos = resultado.docs.map(doc => ({
+     id: doc.id,
+     ...doc.data()
+   }));
+
+   mostrar();
+
+ } catch (erro) {
+
+   console.error(erro);
+   lista.innerHTML = "Erro ao carregar comprovantes.";
+
+ }
+
+};
+
+function mostrar() {
+
+ const lista = document.getElementById("lista");
+
+ const termo =
+ document.getElementById("busca").value.toLowerCase();
+
+ lista.innerHTML = "";
+
+ arquivosSalvos
+ .filter(a => (a.arquivo || a.nome || "")
+ .toLowerCase().includes(termo))
+ .forEach((arquivo) => {
+
+   const item = document.createElement("div");
+   item.className = "item";
+
+   const check = document.createElement("input");
+   check.type = "checkbox";
+   check.className = "selecionado";
+   check.dataset.id = arquivo.id;
+
+   const img = document.createElement("img");
+
+   if (arquivo.tipo === "application/pdf") {
+     img.src = "https://cdn-icons-png.flaticon.com/512/337/337946.png";
+   } else {
+     img.src = arquivo.url;
+   }
+
+   const nome = document.createElement("span");
+   nome.textContent = arquivo.arquivo || arquivo.nome;
+
+   const abrir = document.createElement("button");
+   abrir.className = "abrir";
+   abrir.textContent = "Abrir";
+   abrir.onclick = () => window.open(arquivo.url,"_blank");
+
+   item.append(check,img,nome,abrir);
+   lista.appendChild(item);
+
+ });
+
+}
+
+window.selecionarTodos = function() {
+
+ const checks = [...document.querySelectorAll(".selecionado")];
+
+ const marcar = !checks.every(c => c.checked);
+
+ checks.forEach(c => c.checked = marcar);
+
+};
+
+window.compartilhar = async function() {
+
+ const checks = [
+   ...document.querySelectorAll(".selecionado:checked")
+ ];
+
+ if (!checks.length) {
+   alert("Selecione os comprovantes.");
+   return;
+ }
+
+ const selecionados = checks.map(check =>
+   arquivosSalvos.find(a => a.id === check.dataset.id)
+ ).filter(Boolean);
+
+ try {
+
+   const files = [];
+
+   for (const arquivo of selecionados) {
+
+     const resposta = await fetch(arquivo.url);
+
+     if (!resposta.ok) throw new Error("Falha ao baixar arquivo");
+
+     const blob = await resposta.blob();
+
+     files.push(new File(
+       [blob],
+       arquivo.arquivo || arquivo.nome,
+       {type: arquivo.tipo || blob.type}
+     ));
+
+   }
+
+   if (navigator.canShare &&
+       navigator.canShare({files})) {
+
+     await navigator.share({
+       files: files,
+       title: "Comprovantes Walker Mídia"
+     });
+
+   } else {
+
+     alert("Compartilhamento de vários arquivos não suportado. Abrindo os arquivos individualmente.");
+
+     selecionados.forEach(a =>
+       window.open(a.url,"_blank")
+     );
+
+   }
+
+ } catch(erro) {
+
+   console.error(erro);
+   alert("Não foi possível compartilhar os arquivos.");
+
+ }
+
+};
+
+document.getElementById("busca")
+.addEventListener("input",mostrar);
+
+carregar();
+
+</script>
 </body>
 </html>
-
 
