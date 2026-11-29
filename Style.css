@@ -1,4 +1,5 @@
 
+
 * {
   box-sizing: border-box;
 }
@@ -13,66 +14,78 @@ body {
 header {
   background: #174ea6;
   color: white;
-  padding: 22px;
+  padding: 22px 18px;
 }
 
 header h1 {
   margin: 0;
-  font-size: 24px;
+  font-size: 23px;
 }
 
 header p {
-  margin-bottom: 0;
+  margin: 6px 0 10px;
   font-size: 13px;
 }
 
-main {
-  max-width: 650px;
-  margin: auto;
-  padding: 16px;
+#conexao {
+  display: inline-block;
+  font-size: 11px;
+  background: #ffffff20;
+  padding: 5px 9px;
+  border-radius: 20px;
 }
 
-.totais {
+main {
+  max-width: 680px;
+  margin: auto;
+  padding: 15px;
+}
+
+.resumos {
   display: grid;
   grid-template-columns: 1fr 1fr;
   gap: 12px;
-  margin-bottom: 16px;
 }
 
-.totais div,
-.principal,
-.pasta,
+.resumos article,
+.painel,
 .total-geral {
   background: white;
-  padding: 18px;
   border-radius: 12px;
-  margin-bottom: 15px;
-  box-shadow: 0 2px 8px #00000009;
+  padding: 17px;
+  margin-bottom: 14px;
+  box-shadow: 0 2px 8px #00000008;
 }
 
-.totais small,
-.totais strong,
+.resumos small,
+.resumos strong,
 .total-geral small,
 .total-geral strong {
   display: block;
 }
 
-.totais strong {
-  font-size: 19px;
-  margin-top: 8px;
+.resumos small,
+.total-geral small {
+  color: #667085;
+  font-size: 12px;
 }
 
-.totais div:first-child strong {
+.resumos strong {
+  font-size: 18px;
+  margin-top: 9px;
+}
+
+#recebidos {
   color: #16834a;
 }
 
-.totais div:last-child strong {
+#enviados {
   color: #d33d3d;
 }
 
 h2 {
-  font-size: 17px;
-  margin-top: 0;
+  font-size: 16px;
+  margin: 0 0 15px;
 }
 
 #galeria {
@@ -82,13 +95,13 @@ h2 {
 .botao-galeria {
   display: block;
   text-align: center;
-  padding: 23px;
+  padding: 20px;
   background: #edf3ff;
   color: #174ea6;
   border: 1px dashed #174ea6;
   border-radius: 10px;
-  cursor: pointer;
   font-weight: bold;
+  cursor: pointer;
 }
 
 .botao-galeria span {
@@ -98,72 +111,102 @@ h2 {
 
 .botao-galeria small {
   display: block;
-  margin-top: 7px;
+  font-size: 12px;
   font-weight: normal;
+  margin-top: 6px;
 }
 
 button {
+  cursor: pointer;
+  font-family: inherit;
+}
+
+#processar {
   width: 100%;
-  padding: 15px;
   border: 0;
-  border-radius: 9px;
   background: #174ea6;
   color: white;
-  font-size: 15px;
+  padding: 14px;
+  border-radius: 9px;
   font-weight: bold;
-  cursor: pointer;
 }
 
-button:disabled {
+#processar:disabled {
   opacity: .45;
+  cursor: not-allowed;
 }
 
-#status {
-  font-size: 13px;
-  color: #667085;
+#status,
+#selecionados {
+  font-size: 12px;
   line-height: 1.5;
+  color: #667085;
 }
 
-.pasta-titulo {
+.titulo-pasta {
   display: flex;
   align-items: center;
   gap: 12px;
-  margin-bottom: 15px;
+  margin-bottom: 17px;
 }
 
-.pasta-titulo > span {
-  font-size: 30px;
-}
-
-.pasta-titulo h2 {
+.titulo-pasta h2 {
   margin: 0 0 5px;
 }
 
-.pasta-titulo small {
+.titulo-pasta small {
   color: #667085;
+  font-size: 12px;
+}
+
+.pasta-icone {
+  font-size: 30px;
 }
 
 #pesquisa {
   width: 100%;
   padding: 12px;
-  border: 1px solid #ddd;
+  border: 1px solid #d8deea;
   border-radius: 8px;
+  font-size: 14px;
   margin-bottom: 12px;
 }
 
+.filtros {
+  display: flex;
+  gap: 6px;
+  flex-wrap: wrap;
+  margin-bottom: 12px;
+}
+
+.filtro {
+  background: #edf1f7;
+  color: #344054;
+  border: 0;
+  border-radius: 20px;
+  padding: 8px 11px;
+  font-size: 11px;
+}
+
+.filtro.ativo {
+  background: #174ea6;
+  color: white;
+}
+
 .documento {
-  border-top: 1px solid #e8eaf0;
-  padding: 13px 0;
   display: flex;
   align-items: center;
   gap: 10px;
+  padding: 13px 0;
+  border-top: 1px solid #edf0f4;
 }
 
 .documento img {
-  width: 52px;
-  height: 52px;
+  width: 55px;
+  height: 62px;
   object-fit: cover;
   border-radius: 7px;
+  background: #eee;
 }
 
 .documento-info {
@@ -171,21 +214,33 @@ button:disabled {
   min-width: 0;
 }
 
-.documento-info strong,
-.documento-info small {
+.documento-info strong {
   display: block;
+  font-size: 13px;
   overflow-wrap: anywhere;
 }
 
 .documento-info small {
+  display: block;
   color: #667085;
-  margin-top: 4px;
+  font-size: 11px;
+  margin-top: 5px;
+  overflow-wrap: anywhere;
+}
+
+.documento-info a {
+  display: inline-block;
+  color: #174ea6;
+  font-size: 12px;
+  margin-top: 7px;
+  text-decoration: none;
+  font-weight: bold;
 }
 
 .valor {
+  font-size: 12px;
   font-weight: bold;
   white-space: nowrap;
-  font-size: 13px;
 }
 
 .recebido {
@@ -196,21 +251,31 @@ button:disabled {
   color: #d33d3d;
 }
 
+.revisar {
+  color: #b7791f;
+}
+
+.vazio {
+  text-align: center;
+  color: #7b8494;
+  padding: 22px 5px;
+  font-size: 13px;
+}
+
 .total-geral strong {
+  font-size: 25px;
   color: #174ea6;
-  font-size: 26px;
   margin-top: 8px;
 }
 
 .total-geral p {
   color: #667085;
-  font-size: 12px;
+  font-size: 11px;
 }
 
 footer {
   text-align: center;
-  padding: 25px;
-  color: #777;
-  font-size: 12px;
+  padding: 22px;
+  color: #7b8494;
+  font-size: 11px;
 }
-
